@@ -50,8 +50,13 @@ def main():
     sequence_id = 0
     flow_id = 0
     for pcap_path in sorted(input_dir.glob("*.pcap")):
-        class_name = pcap_path.stem
-        if class_name not in {"video", "web", "heartbeat"}:
+        stem = pcap_path.stem
+        class_name = None
+        for candidate in {"video", "web", "heartbeat"}:
+            if stem == candidate or stem.startswith(candidate + "_"):
+                class_name = candidate
+                break
+        if class_name is None:
             continue
 
         packets = rdpcap(str(pcap_path))
