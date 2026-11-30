@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstdint>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <numeric>
@@ -121,6 +122,39 @@ std::vector<Packet> generateTemplateSequence(Rng& rng,
     return seq;
 }
 
+std::vector<Packet> readPlanCsv(const std::string& path) {
+    std::ifstream in(path);
+    std::vector<Packet> plan;
+    std::string line;
+    bool header = true;
+    while (std::getline(in, line)) {
+        if (line.empty()) {
+            continue;
+        }
+        if (header) {
+            header = false;
+            continue;
+        }
+        std::stringstream ss(line);
+        std::string field;
+        std::vector<std::string> cols;
+        while (std::getline(ss, field, ',')) {
+            cols.push_back(field);
+        }
+        if (cols.size() < 7) {
+            continue;
+        }
+        Packet p;
+        p.seq = std::stoi(cols[3]);
+        p.size = std::stoi(cols[4]);
+        p.ipdMs = std::stod(cols[5]);
+        p.dir = std::stoi(cols[6]);
+        p.path = 0;
+        plan.push_back(p);
+    }
+    return plan;
+}
+
 // ---------------------------------------------------------------------------
 // 包长候选集：围绕模板基础包长取对称的 4 个合法长度。
 // 对称设计保证嵌入 2 bit 包长信息后，均值基本不漂移。
@@ -217,9 +251,9 @@ struct EncodedRun {
 };
 
 EncodedRun encode(const std::string& secret,
-                  const TrafficTemplate& tpl,
                   const ThreatProfile& threat,
-                  std::uint64_t seed) {
+                  std::uint64_t seed,
+                  const std::vector<Packet>& baseSeq) {
     // 先放 16 bit 长度头，再接数据，最后补零到 4 的倍数
     std::vector<int> payload = bytesToBits(secret);
     std::size_t len = secret.size();
@@ -233,13 +267,10 @@ EncodedRun encode(const std::string& secret,
     }
 
     const std::size_t totalPackets = bits.size() / 4;
-    Rng rng(seed);
-    std::vector<Packet> seq = generateTemplateSequence(rng, tpl, totalPackets);
-
     std::vector<Packet> plan;
     plan.reserve(totalPackets);
     for (std::size_t i = 0; i < totalPackets; ++i) {
-        Packet p = seq[i];
+        Packet p = baseSeq[i % baseSeq.size()];
         auto cand = sizeCandidates(p.size, threat.spacing);
         int rot = rotationForPacket(seed, i);
 
@@ -300,18 +331,12 @@ struct DecodeResult {
 };
 
 DecodeResult decode(const EncodedRun& run,
-                    const TrafficTemplate& tpl,
                     const ThreatProfile& threat,
                     const TransportResult& transport,
-                    std::uint64_t seed) {
+                    std::uint64_t seed,
+                    const std::vector<Packet>& baseSeq) {
     const std::size_t totalPacked = run.packetCount * 4;
     std::vector<int> decodedBits(totalPacked, -1);
-
-    // 接收端用同样的 seed 重新生成原始模板序列，从而恢复“基础包长”。
-    // 真实系统中这一信息来自共享密钥和模型参数，而不是额外明文发送。
-    Rng rng(seed);
-    std::vector<Packet> baseSeq =
-        generateTemplateSequence(rng, tpl, run.packetCount);
 
     for (const Packet& p : transport.received) {
         std::size_t i = static_cast<std::size_t>(p.seq);
@@ -431,6 +456,7 @@ int main(int argc, char** argv) {
 
     std::string secret = "Hello StealthRoute MVP";
     std::uint64_t seed = 20241119ULL;
+    std::string planPath;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
@@ -438,7 +464,16 @@ int main(int argc, char** argv) {
             secret = argv[++i];
         } else if (arg == "--seed" && i + 1 < argc) {
             seed = std::stoull(argv[++i]);
+        } else if (arg == "--plan" && i + 1 < argc) {
+            planPath = argv[++i];
         }
+    }
+
+    std::vector<Packet> planPool;
+    if (!planPath.empty()) {
+        planPool = readPlanCsv(planPath);
+        std::cout << "读取外部流量计划: " << planPath
+                  << " (" << planPool.size() << " 包)\n";
     }
 
     std::cout << "==============================================================\n";
@@ -452,16 +487,27 @@ int main(int argc, char** argv) {
             std::cout << "== 流量模板: " << tpl.name
                       << " | 威胁等级: " << threat.name << " ==\n";
 
-            EncodedRun run = encode(secret, tpl, threat, seed);
+            const std::size_t secretBits = 16 + secret.size() * 8;
+            const std::size_t packetCount = (secretBits + 3) / 4;
+            std::vector<Packet> baseSeq;
+            if (!planPool.empty()) {
+                baseSeq = planPool;
+            } else {
+                Rng rng(seed);
+                baseSeq = generateTemplateSequence(rng, tpl, packetCount);
+            }
+
+            EncodedRun run = encode(secret, threat, seed, baseSeq);
 
             // 生成一份“不嵌入信息”的对照序列，用于统计距离评估
-            Rng rngPlain(seed);
-            std::vector<Packet> plain =
-                generateTemplateSequence(rngPlain, tpl, run.packetCount);
+            std::vector<Packet> plain(baseSeq.begin(),
+                                      baseSeq.begin() +
+                                          static_cast<std::ptrdiff_t>(
+                                              std::min<std::size_t>(packetCount, baseSeq.size())));
 
             auto paths = makePaths(threat);
             TransportResult transport = transmit(run.plan, paths, seed);
-            DecodeResult decoded = decode(run, tpl, threat, transport, seed);
+            DecodeResult decoded = decode(run, threat, transport, seed, baseSeq);
 
             double capacity = run.packetCount == 0
                                   ? 0.0
