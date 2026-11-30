@@ -1,0 +1,41 @@
+#!/usr/bin/env python2
+# -*- coding: utf-8 -*-
+import socket
+import time
+
+SECRET = "HELLO"
+SEED = 7
+CANDS = [100, 300, 500, 700]
+PORTS = [20001, 20002, 20003, 20004]
+
+
+def bytes_to_bits(s):
+    bits = []
+    for ch in s:
+        c = ord(ch)
+        for b in range(8):
+            bits.append((c >> b) & 1)
+    return bits
+
+
+bits = []
+length = len(SECRET)
+for b in range(16):
+    bits.append((length >> b) & 1)
+bits.extend(bytes_to_bits(SECRET))
+while len(bits) % 4 != 0:
+    bits.append(0)
+
+packets = len(bits) / 4
+for i in range(packets):
+    size_bits = bits[i * 4] * 2 + bits[i * 4 + 1]
+    path_bits = bits[i * 4 + 2] * 2 + bits[i * 4 + 3]
+    rot = (SEED + i) % 4
+    size = CANDS[(size_bits + rot) % 4]
+    port = PORTS[(path_bits + rot) % 4]
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind(("", port))
+    s.sendto(b"x" * size, ("10.0.0.2", 9999))
+    s.close()
+    time.sleep(0.02)
+print("sent %d packets" % packets)
