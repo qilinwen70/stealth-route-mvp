@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <title>隐蔽路由项目控制台</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; margin: 24px; }
+    button { margin: 6px 8px 6px 0; padding: 8px 14px; }
+    pre { background: #f5f5f5; padding: 12px; min-height: 60px; white-space: pre-wrap; }
+    img { max-width: 900px; border: 1px solid #ddd; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>隐蔽路由项目控制台</h1>
+  <p id="status">状态读取中...</p>
+
+  <div>
+    <label>秘密消息</label>
+    <input id="secret" value="HELLO STEALTH ROUTE">
+    <button onclick="run('/api/cpp')">运行 C++ 隐写</button>
+    <button onclick="run('/api/eval')">运行评估</button>
+    <button onclick="run('/api/plots')">生成图表</button>
+    <button onclick="run('/api/mininet')">运行 Mininet 演示</button>
+  </div>
+
+  <pre id="out">点击按钮查看输出</pre>
+  <div id="charts"></div>
+
+  <script>
+    async function refreshStatus() {
+      const r = await fetch('/api/status'); const j = await r.json();
+      document.getElementById('status').textContent =
+        'Ryu 控制器：' + (j.ryu_listening ? '运行中' : '未运行');
+    }
+    async function run(api) {
+      const secret = document.getElementById('secret').value;
+      const out = document.getElementById('out');
+      out.textContent = '运行中...';
+      const r = await fetch(api, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({secret})
+      });
+      const j = await r.json();
+      out.textContent = '退出码 ' + j.code + '\n\nSTDOUT\n' + j.stdout + '\n\nSTDERR\n' + j.stderr;
+      refreshCharts();
+    }
+    function refreshCharts() {
+      const names = ['fig1_replay_jitter.png','fig2_ipd_z.png','fig3_ipd_hist.png'];
+      document.getElementById('charts').innerHTML = names.map(n =>
+        '<img src="/charts/' + n + '?t=' + Date.now() + '">').join('');
+    }
+    refreshStatus(); refreshCharts();
+  </script>
+</body>
+</html>
