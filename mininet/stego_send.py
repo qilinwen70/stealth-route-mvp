@@ -1,6 +1,7 @@
 #!/usr/bin/env python2
 # -*- coding: utf-8 -*-
 import socket
+import struct
 import time
 
 SECRET = "HELLO"
@@ -35,7 +36,8 @@ for i in range(packets):
     port = PORTS[(path_bits + rot) % 4]
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.bind(("", port))
-    s.sendto(b"x" * size, ("10.0.0.2", 9999))
+    payload = struct.pack(">H", i) + b"x" * (size - 2)
+    s.sendto(payload, ("10.0.0.2", 9999))
     s.close()
     time.sleep(0.02)
 print("sent %d packets" % packets)
