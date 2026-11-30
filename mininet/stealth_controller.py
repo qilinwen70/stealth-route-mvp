@@ -21,9 +21,34 @@ class StealthController(app_manager.RyuApp):
         datapath = ev.msg.datapath
         ofproto = datapath.ofproto
         parser = datapath.ofproto_parser
-        match = parser.OFPMatch()
-        actions = [parser.OFPActionOutput(ofproto.OFPP_CONTROLLER, ofproto.OFPCML_NO_BUFFER)]
-        self.add_flow(datapath, 0, match, actions)
+        self.install_static(datapath, parser, ofproto)
+
+    def install_static(self, datapath, parser, ofproto):
+        dpid = datapath.id
+        # 拓扑端口约定：
+        # s1(dpid=1): 1->h1, 2..5->m1..m4
+        # s2(dpid=2): 1->h2, 2..5->m1..m4
+        # m1..m4(dpid=3..6): 1->s1, 2->s2
+        # 先用生成树：只走 m1，其余中间交换机不安装转发规则。
+        if dpid == 1:
+            rules = [(1, 2), (2, 1)]
+        elif dpid == 2:
+            rules = [(2, 1), (1, 2)]
+        elif dpid == 3:
+            rules = [(1, 2), (2, 1)]
+        else:
+            rules = []
+        for in_port, out_port in rules:
+            match = parser.OFPMatch(in_port=in_port)
+            actions = [parser.OFPActionOutput(out_port)]
+            inst = [parser.OFPInstructionActions(ofproto.OFPIT_APPLY_ACTIONS, actions)]
+            mod = parser.OFPFlowMod(
+                datapath=datapath,
+                priority=10,
+                match=match,
+                instructions=inst,
+            )
+            datapath.send_msg(mod)
 
     def add_flow(self, datapath, priority, match, actions):
         ofproto = datapath.ofproto
