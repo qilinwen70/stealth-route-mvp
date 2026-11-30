@@ -8,7 +8,7 @@ SEED = 7
 CANDS = [100, 300, 500, 700]
 PORTS = [20001, 20002, 20003, 20004]
 PACKETS = 14  # (16 + 8*len("HELLO") + padding) / 4
-COPIES = 3
+COPIES = 5
 
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 s.bind(("0.0.0.0", 9999))
@@ -43,16 +43,24 @@ for idx, (port, size) in received.items():
         size_bits = (CANDS.index(size) - rot) % 4
     else:
         continue
-    votes[g * 4 + 0].append(size_bits & 1)
-    votes[g * 4 + 1].append((size_bits >> 1) & 1)
-    votes[g * 4 + 2].append(path_bits & 1)
-    votes[g * 4 + 3].append((path_bits >> 1) & 1)
+    votes[g * 4 + 0].append((size_bits >> 1) & 1)
+    votes[g * 4 + 1].append(size_bits & 1)
+    votes[g * 4 + 2].append((path_bits >> 1) & 1)
+    votes[g * 4 + 3].append(path_bits & 1)
 
 for pos in range(PACKETS * 4):
     if not votes[pos]:
         bits[pos] = -1
     else:
         bits[pos] = 1 if sum(votes[pos]) > len(votes[pos]) / 2.0 else 0
+
+counts = [0] * PACKETS
+for idx in received:
+    g = idx // COPIES
+    if g < PACKETS:
+        counts[g] += 1
+print("groups_received=%d/%d" % (sum(1 for c in counts if c > 0), PACKETS))
+print("copies_per_group=%s" % (counts,))
 
 try:
     msg_len = 0

@@ -8,7 +8,7 @@ SECRET = "HELLO"
 SEED = 7
 CANDS = [100, 300, 500, 700]
 PORTS = [20001, 20002, 20003, 20004]
-COPIES = 3
+COPIES = 5
 
 
 def bytes_to_bits(s):
@@ -42,5 +42,5 @@ for g in range(packets):
         payload = struct.pack(">H", seq) + b"x" * (size - 2)
         s.sendto(payload, ("10.0.0.2", 9999))
         s.close()
-        time.sleep(0.01)
+        time.sleep(0.02)
 print("sent %d packets" % packets)
