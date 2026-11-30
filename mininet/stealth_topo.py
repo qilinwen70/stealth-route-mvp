@@ -11,12 +11,12 @@ class FourPathTopo(Topo):
     def build(self):
         h1 = self.addHost("h1")
         h2 = self.addHost("h2")
-        s1 = self.addSwitch("s1")
-        s2 = self.addSwitch("s2")
+        s1 = self.addSwitch("s1", dpid="0000000000000001")
+        s2 = self.addSwitch("s2", dpid="0000000000000002")
         self.addLink(h1, s1)
         self.addLink(h2, s2)
         for i in range(4):
-            m = self.addSwitch("m%d" % (i + 1))
+            m = self.addSwitch("m%d" % (i + 1), dpid=("%016x" % (i + 3)))
             self.addLink(s1, m)
             self.addLink(m, s2)
 
