@@ -8,6 +8,7 @@ SEED = 7
 CANDS = [100, 300, 500, 700]
 PORTS = [20001, 20002, 20003, 20004]
 PACKETS = 14  # (16 + 8*len("HELLO") + padding) / 4
+COPIES = 3
 
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 s.bind(("0.0.0.0", 9999))
@@ -16,7 +17,7 @@ s.settimeout(8)
 bits = [-1] * (PACKETS * 4)
 received = {}
 deadline = time.time() + 8
-while len(received) < PACKETS and time.time() < deadline:
+while time.time() < deadline:
     try:
         data, addr = s.recvfrom(2000)
     except socket.timeout:
@@ -24,15 +25,16 @@ while len(received) < PACKETS and time.time() < deadline:
     if len(data) < 2:
         continue
     idx = struct.unpack(">H", data[:2])[0]
-    if idx >= PACKETS:
+    if idx >= PACKETS * COPIES:
         continue
     received[idx] = (addr[1], len(data))
 
-for idx in range(PACKETS):
-    if idx not in received:
+votes = [[] for _ in range(PACKETS * 4)]
+for idx, (port, size) in received.items():
+    g = idx // COPIES
+    if g >= PACKETS:
         continue
-    port, size = received[idx]
-    rot = (SEED + idx) % 4
+    rot = (SEED + g) % 4
     if port in PORTS:
         path_bits = (PORTS.index(port) - rot) % 4
     else:
@@ -41,10 +43,16 @@ for idx in range(PACKETS):
         size_bits = (CANDS.index(size) - rot) % 4
     else:
         continue
-    bits[idx * 4 + 0] = size_bits & 1
-    bits[idx * 4 + 1] = (size_bits >> 1) & 1
-    bits[idx * 4 + 2] = path_bits & 1
-    bits[idx * 4 + 3] = (path_bits >> 1) & 1
+    votes[g * 4 + 0].append(size_bits & 1)
+    votes[g * 4 + 1].append((size_bits >> 1) & 1)
+    votes[g * 4 + 2].append(path_bits & 1)
+    votes[g * 4 + 3].append((path_bits >> 1) & 1)
+
+for pos in range(PACKETS * 4):
+    if not votes[pos]:
+        bits[pos] = -1
+    else:
+        bits[pos] = 1 if sum(votes[pos]) > len(votes[pos]) / 2.0 else 0
 
 try:
     msg_len = 0
