@@ -1,64 +1,88 @@
-# 生成式流量伪装与多路径隐写 MVP（C++17）
+# 生成式流量伪装与多路径隐写路由
 
-这是一个最小可运行原型，用标准 C++17 实现整条演示链路：
+本项目研究“基于生成式流量伪装与隐写嵌入的动态隐蔽路由”。目标是让发送端生成的流量在统计特征上与真实目标流量不可区分，同时通过包长、路径等隐写通道承载秘密信息。
+
+当前项目已经形成完整实验闭环：数据、生成、检测、评估、C++ 隐写核心、Mininet/Ryu 多路径环境都已搭好。
+
+## 项目结构
 
 ```text
-秘密消息
-  -> 转成比特流
-  -> 按目标流量模板生成合法包长
-  -> 在包长候选(2 bit) + 路径选择(2 bit) 中嵌入秘密
-  -> 多路径仿真传输(含时延/丢包)
-  -> 接收端按共享种子解码
-  -> 统计伪装质量与误码率
+src/                    C++ 隐写核心
+ml/                     Python 流量生成、检测与评估
+mininet/                Mininet + Ryu 多路径环境
+scripts/                本地抓包与构建脚本
+datasets/               数据（未提交到 Git）
+models/                 训练模型权重（未提交）
+results/                实验结果与图表（未提交）
+PROJECT_REPORT.md       阶段性报告
 ```
 
-MVP 阶段用“高斯统计模板”代替 GAN，代码中已经标出三个后续替换点：
+## 核心组件
 
-1. `generateTemplateSequence` 换成条件 GAN 生成器；
-2. `rotationForPacket` 的映射换成分布约束候选编码；
-3. 可检测性代理指标换成随机森林 / 1D-CNN 攻击检测器。
+### C++ 隐写核心
 
-## 编译
-
-Ubuntu 20.04 需要先安装编译器（CMake 可选）：
-
-```bash
-sudo apt-get update
-sudo apt-get install -y g++ make cmake
-```
-
-使用 Make：
+`src/main.cpp` 实现包长候选 + 路径选择联合编码，每包承载 4 bit，含多路径仿真、解码和误码率统计。
 
 ```bash
 make
-./build/stealth_route_mvp
+./build/stealth_route_mvp --secret "演示秘密消息" --seed 12345
 ```
 
-使用 CMake：
+支持读取外部生成器产出的流量计划：
 
 ```bash
-cmake -S . -B build-cmake
-cmake --build build-cmake -j
-./build-cmake/stealth_route_mvp
+./build/stealth_route_mvp --plan datasets/ipd_markov_generated.csv --secret "integration test"
 ```
 
-## 运行参数
+### Python 流量生成与检测
 
-```bash
-./build/stealth_route_mvp --secret "你的秘密消息" --seed 12345
+- `ml/pcap_to_csv.py`：PCAP 转逐包序列 CSV；
+- `ml/train_cgan.py`：条件 GAN；
+- `ml/ar_generator.py`、`ar_gen2.py`、`ar_gen3.py`：自回归生成器；
+- `ml/ipd_hier.py`、`ipd_twostate.py`、`ipd_burst.py`、`ipd_markov.py`：IPD 建模；
+- `ml/fair_eval.py`、`recalibrate_eval.py`：公平基线与水 Wasserstein z 分数评估；
+- `ml/detect_cnn.py`：1D-CNN 检测器；
+- `ml/make_plots.py`：可视化结果图。
+
+### Mininet / Ryu 多路径
+
+- `mininet/stealth_topo.py`：四路径拓扑；
+- `mininet/stealth_controller.py`：Ryu 控制器；
+- 已安装 Mininet 2.2.2、Open vSwitch 2.13、Ryu 4.30。
+
+## 数据
+
+真实数据来自 ISCX VPN-nonVPN 2016，选取三类：
+
+```text
+video       612 条序列
+web         669 条序列
+heartbeat   1335 条序列
 ```
 
-## 输出解释
+每条序列 50 个包，特征为包长、IPD、方向。
 
-- `隐写容量 bit/pkt`：每个数据包承载的秘密比特数，MVP 固定为 4；
-- `误码率`：秘密比特解码错误的占比，由丢包造成；
-- `归一化分布距离`：伪装后包长、IPD 与模板的差异，越小越好；
-- `可检测性指标`：0 到 1 之间的代理指标，后续会被真实分类器替换。
+## 实验结果摘要
+
+公平基线显示检测流程无数据泄漏，真实 vs 真实 AUC 约 0.5。
+
+多个生成模型在真实数据上仍无法通过检测：条件 GAN 和自回归模型 AUC 接近 1.0，校准后的 IPD z 分数仍在 5 到 22 之间。包长已经基本匹配，方向大部分匹配，IPD 的重尾与突发空闲结构是当前主要瓶颈。
+
+详细结果见 [PROJECT_REPORT.md](PROJECT_REPORT.md)。
+
+## 当前状态
+
+- 数据链路、检测器、公平评估已完成；
+- C++ 隐写核心已完成并支持外部流量计划；
+- 条件 GAN、自回归生成器、IPD 层次模型已实现但效果不足；
+- Mininet/Ryu 环境已安装，标准拓扑可用，四路径自定义拓扑仍需解决环路问题；
+- 可视化图表已生成，位于 `results/figures/`。
 
 ## 下一步
 
-1. 接入真实 PCAP 流量，替换高斯模板；
-2. 实现轻量 cGAN + 1D-CNN 序列生成；
-3. 加入 AES-GCM 加密；
-4. 把多路径仿真接到 Mininet/Ryu；
-5. 用随机森林和 1D-CNN 做攻击检测实验。
+1. 解决四路径拓扑环路，调通 Ryu 下主机互通；
+2. 在 Mininet 多路径上跑真实的包长 + 路径隐写收发；
+3. 继续改进 IPD 重尾建模，把 z 分数压到 2 以内；
+4. 把生成器输出接入 C++ 隐写发送端；
+5. 加入 AES-GCM 加密；
+6. 整理论文实验章节和专利交底书。
