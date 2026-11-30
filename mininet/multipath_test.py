@@ -30,23 +30,10 @@ def main():
     h1 = net.get("h1")
     h2 = net.get("h2")
 
-    h2.cmd(
-        'python2 -c "import socket;'
-        's=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);'
-        's.bind((\"0.0.0.0\",9999));s.settimeout(8);'
-        'exec(\"for _ in range(4):\\n d,a=s.recvfrom(2000)\\n print(a[1],len(d))\")"'
-        " > /tmp/h2_recv.txt 2>&1 &"
-    )
+    h2.popen("python2", "/home/wql/stealth_route_mvp/mininet/h2_recv.py")
     time.sleep(0.5)
 
-    h1.cmd(
-        'python2 -c "import socket,time;'
-        'exec(\"for p in [20001,20002,20003,20004]:\\n'
-        ' s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)\\n'
-        ' s.bind((\\\"\\\",p))\\n'
-        ' s.sendto(b\\\"x\\\"*1000,(\\\"10.0.0.2\\\",9999))\\n'
-        ' time.sleep(0.2)\")"'
-    )
+    h1.cmd("python2 /home/wql/stealth_route_mvp/mininet/h1_send.py")
     time.sleep(1.5)
 
     print("=== h2 received (src_port, length) ===")
