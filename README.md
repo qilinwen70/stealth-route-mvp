@@ -48,7 +48,23 @@ make
 
 - `mininet/stealth_topo.py`：四路径拓扑；
 - `mininet/stealth_controller.py`：Ryu 控制器；
+- `mininet/multipath_test.py`：UDP 四路径分流测试；
 - 已安装 Mininet 2.2.2、Open vSwitch 2.13、Ryu 4.30。
+
+运行方式：
+
+```bash
+cd ~/stealth_route_mvp/mininet
+ryu-manager stealth_controller.py
+```
+
+另开终端：
+
+```bash
+cd ~/stealth_route_mvp/mininet
+sudo python2 stealth_topo.py       # 四路径连通性
+sudo python2 multipath_test.py     # UDP 四条路径分流
+```
 
 ## 数据
 
@@ -75,14 +91,14 @@ heartbeat   1335 条序列
 - 数据链路、检测器、公平评估已完成；
 - C++ 隐写核心已完成并支持外部流量计划；
 - 条件 GAN、自回归生成器、IPD 层次模型已实现但效果不足；
-- Mininet/Ryu 环境已安装，标准拓扑可用，四路径自定义拓扑仍需解决环路问题；
+- Mininet/Ryu 四路径拓扑已连通，环路已用静态生成树消除；
+- UDP 多路径分流已验证，源端口 20001 到 20004 分别走 m1 到 m4；
 - 可视化图表已生成，位于 `results/figures/`。
 
 ## 下一步
 
-1. 解决四路径拓扑环路，调通 Ryu 下主机互通；
-2. 在 Mininet 多路径上跑真实的包长 + 路径隐写收发；
-3. 继续改进 IPD 重尾建模，把 z 分数压到 2 以内；
-4. 把生成器输出接入 C++ 隐写发送端；
-5. 加入 AES-GCM 加密；
-6. 整理论文实验章节和专利交底书。
+1. 在 Mininet 多路径上跑真实的包长 + 路径隐写收发；
+2. 继续改进 IPD 重尾建模，把 z 分数压到 2 以内；
+3. 把生成器输出接入 C++ 隐写发送端；
+4. 加入 AES-GCM 加密；
+5. 整理论文实验章节和专利交底书。
