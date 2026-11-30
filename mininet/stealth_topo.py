@@ -23,8 +23,8 @@ class FourPathTopo(Topo):
 
 if __name__ == "__main__":
     topo = FourPathTopo()
-    net = Mininet(topo=topo, controller=RemoteController, autoSetMacs=True)
-    net.addController("c0", controller=RemoteController, ip="127.0.0.1", port=6653)
+    ctrl = lambda name: RemoteController(name, ip="127.0.0.1", port=6653)
+    net = Mininet(topo=topo, controller=ctrl, autoSetMacs=True)
     net.start()
     print("四路径拓扑已启动")
     net.pingAll()
