@@ -31,7 +31,7 @@ def main():
     h2 = net.get("h2")
     h2.cmd("rm -f /tmp/stego_recv.txt /tmp/recv_out.txt /tmp/recv_err.txt")
     recv_proc = h2.popen(
-        "python2",
+        "python3",
         "/home/wql/stealth_route_mvp/mininet/stego_recv.py",
         stdout=open("/tmp/recv_out.txt", "w"),
         stderr=open("/tmp/recv_err.txt", "w"),
@@ -39,7 +39,7 @@ def main():
     time.sleep(0.5)
     h1.cmd("ping -c 1 10.0.0.2")
     time.sleep(1)
-    h1.cmd("python2 /home/wql/stealth_route_mvp/mininet/stego_send.py")
+    h1.cmd("python3 /home/wql/stealth_route_mvp/mininet/stego_send.py")
     recv_proc.wait()
     print("=== decoded message ===")
     print(h2.cmd("cat /tmp/stego_recv.txt"))
