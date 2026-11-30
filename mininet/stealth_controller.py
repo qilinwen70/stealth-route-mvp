@@ -32,12 +32,16 @@ class StealthController(app_manager.RyuApp):
         # 先用生成树：只走 m1，其余中间交换机不安装转发规则。
         if dpid == 1:
             rules = [(1, 2), (2, 1)]
+            udp_paths = [(20001 + i, 2 + i) for i in range(4)]
         elif dpid == 2:
             rules = [(2, 1), (1, 2)]
-        elif dpid == 3:
+            udp_paths = [(20001 + i, 1) for i in range(4)]
+        elif dpid in (3, 4, 5, 6):
             rules = [(1, 2), (2, 1)]
+            udp_paths = []
         else:
             rules = []
+            udp_paths = []
         for in_port, out_port in rules:
             match = parser.OFPMatch(in_port=in_port)
             actions = [parser.OFPActionOutput(out_port)]
@@ -45,6 +49,26 @@ class StealthController(app_manager.RyuApp):
             mod = parser.OFPFlowMod(
                 datapath=datapath,
                 priority=10,
+                match=match,
+                instructions=inst,
+            )
+            datapath.send_msg(mod)
+        for src_port, out_port in udp_paths:
+            match = parser.OFPMatch(
+                in_port=1 if dpid == 1 else 0,
+                eth_type=0x0800,
+                ip_proto=17,
+                udp_src=src_port,
+            ) if dpid == 1 else parser.OFPMatch(
+                eth_type=0x0800,
+                ip_proto=17,
+                udp_src=src_port,
+            )
+            actions = [parser.OFPActionOutput(out_port)]
+            inst = [parser.OFPInstructionActions(ofproto.OFPIT_APPLY_ACTIONS, actions)]
+            mod = parser.OFPFlowMod(
+                datapath=datapath,
+                priority=20,
                 match=match,
                 instructions=inst,
             )
