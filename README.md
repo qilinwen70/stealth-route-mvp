@@ -49,6 +49,7 @@ make
 - `mininet/stealth_topo.py`：四路径拓扑；
 - `mininet/stealth_controller.py`：Ryu 控制器；
 - `mininet/multipath_test.py`：UDP 四路径分流测试；
+- `mininet/stego_test.py`：包长 + 路径隐写端到端传输；
 - 已安装 Mininet 2.2.2、Open vSwitch 2.13、Ryu 4.30。
 
 运行方式：
@@ -64,6 +65,7 @@ ryu-manager stealth_controller.py
 cd ~/stealth_route_mvp/mininet
 sudo python2 stealth_topo.py       # 四路径连通性
 sudo python2 multipath_test.py     # UDP 四条路径分流
+sudo python2 stego_test.py         # 包长 + 路径隐写，解码 HELLO
 ```
 
 ## 数据
@@ -93,6 +95,7 @@ heartbeat   1335 条序列
 - 条件 GAN、自回归生成器、IPD 层次模型已实现但效果不足；
 - Mininet/Ryu 四路径拓扑已连通，环路已用静态生成树消除；
 - UDP 多路径分流已验证，源端口 20001 到 20004 分别走 m1 到 m4；
+- 包长 + 路径隐写已在 Mininet 上完成端到端传输，成功解码秘密消息；
 - 可视化图表已生成，位于 `results/figures/`。
 
 ## 下一步
